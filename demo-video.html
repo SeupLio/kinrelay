@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>亲声替班 · KinRelay — 3 分钟产品演示视频（配音 + 中文字幕）</title>
+    <style>
+      :root {
+        --bg: #f6f1e7;
+        --card: #fffdf8;
+        --ink: #1d2521;
+        --muted: #535e58;
+        --pine: #185b50;
+        --amber: #c96b28;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "PingFang SC", -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+        background: radial-gradient(900px 500px at 10% 0%, rgba(24,91,80,0.08), transparent 60%), var(--bg);
+        color: var(--ink);
+        min-height: 100vh;
+        padding: 28px 16px 48px;
+      }
+      .wrap { max-width: 1040px; margin: 0 auto; }
+      .top {
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 18px;
+      }
+      .brand { display: flex; align-items: center; gap: 12px; }
+      .logo {
+        width: 44px; height: 44px; border-radius: 14px; background: var(--pine);
+        color: #fffdf8; display: flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: 20px;
+      }
+      h1 { margin: 0; font-size: 22px; font-weight: 900; }
+      .sub { margin: 3px 0 0; font-size: 13px; color: var(--muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .btn {
+        display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px;
+        border-radius: 999px; font-size: 13px; font-weight: 800; text-decoration: none;
+        transition: transform 0.15s ease;
+      }
+      .btn:hover { transform: translateY(-1px); }
+      .btn-primary { background: var(--pine); color: #fffdf8; }
+      .btn-secondary { background: #fffdf8; color: var(--ink); border: 1px solid rgba(114,98,74,0.22); }
+      .player-card {
+        background: var(--card); border-radius: 24px; padding: 14px;
+        border: 1px solid rgba(114,98,74,0.16);
+        box-shadow: 0 22px 54px -20px rgba(28,38,32,0.24);
+      }
+      video {
+        width: 100%; border-radius: 16px; display: block; background: #141f1c;
+        aspect-ratio: 16 / 9;
+      }
+      .chapters {
+        display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px; margin-top: 18px;
+      }
+      .ch {
+        background: var(--card); border: 1px solid rgba(114,98,74,0.15);
+        border-radius: 16px; padding: 12px 14px; cursor: pointer; text-align: left;
+      }
+      .ch:hover { background: #eef5f1; border-color: rgba(24,91,80,0.35); }
+      .ch-num { font-size: 11px; font-weight: 900; color: var(--amber); }
+      .ch-title { margin-top: 3px; font-size: 13px; font-weight: 800; color: var(--ink); }
+      .note { margin-top: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="top">
+        <div class="brand">
+          <div class="logo">亲</div>
+          <div>
+            <h1>亲声替班 · KinRelay — 3 分钟完整演示视频</h1>
+            <p class="sub">1080p 高清实机演示 · 普通话 + 真实粤语配音 · 全程同步中文字幕</p>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn btn-primary" href="./">🌐 体验在线公网演示</a>
+          <a class="btn btn-secondary" href="https://github.com/SeupLio/kinrelay/releases/download/v1.0.0/kinrelay-demo-3min.mp4" download>📥 下载 MP4 视频</a>
+          <a class="btn btn-secondary" href="https://github.com/SeupLio/kinrelay" target="_blank" rel="noreferrer">GitHub 源码仓库</a>
+        </div>
+      </div>
+
+      <div class="player-card">
+        <video
+          id="demoVid"
+          controls
+          playsinline
+          preload="metadata"
+          poster="./cover.png"
+          src="https://github.com/SeupLio/kinrelay/releases/download/v1.0.0/kinrelay-demo-3min.mp4"
+        >
+          您的浏览器不支持 HTML5 视频播放，请点击上方“下载 MP4 视频”观看。
+        </video>
+      </div>
+
+      <div class="chapters">
+        <button class="ch" onclick="seek(0)"><div class="ch-num">00:00 · 章节 01</div><div class="ch-title">破题：AI 替子女接住 80% 风险</div></button>
+        <button class="ch" onclick="seek(21)"><div class="ch-num">00:21 · 章节 02</div><div class="ch-title">三环总览、五维雷达 & 自定义头像</div></button>
+        <button class="ch" onclick="seek(42)"><div class="ch-num">00:42 · 章节 03</div><div class="ch-title">久未联系预警 & 双向积分头衔</div></button>
+        <button class="ch" onclick="seek(65)"><div class="ch-num">01:05 · 章节 04</div><div class="ch-title">重复用药审计 & 体征面积趋势图</div></button>
+        <button class="ch" onclick="seek(86)"><div class="ch-num">01:26 · 章节 05</div><div class="ch-title">全国八地气候病谱与存药预警</div></button>
+        <button class="ch" onclick="seek(110)"><div class="ch-num">01:50 · 章节 06</div><div class="ch-title">六大方言交互（含粤语原声！）</div></button>
+        <button class="ch" onclick="seek(140)"><div class="ch-num">02:20 · 章节 07</div><div class="ch-title">上海话高情商防坑 & 温柔润色</div></button>
+        <button class="ch" onclick="seek(167)"><div class="ch-num">02:47 · 章节 08</div><div class="ch-title">跌倒哨兵、120保命卡 & 家族周报</div></button>
+      </div>
+
+      <p class="note">提示：若所在网络加载 GitHub Release 较慢，可点击右上角“下载 MP4 视频”离线流畅播放。</p>
+    </div>
+    <script>
+      function seek(sec) {
+        const v = document.getElementById('demoVid');
+        v.currentTime = sec;
+        v.play().catch(() => {});
+      }
+    </script>
+  </body>
+</html>

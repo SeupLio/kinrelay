@@ -1,0 +1,18 @@
+{
+  "name": "亲声替班 · KinRelay 银发守护",
+  "short_name": "亲声替班",
+  "description": "面向中国异地家庭与独居银发群体的 AI 照护翻译官、地域健康哨兵与防坑安全代理",
+  "start_url": "/?mode=elder",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6EE",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
