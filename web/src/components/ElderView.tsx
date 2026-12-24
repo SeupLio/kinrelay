@@ -18,9 +18,10 @@ import {
   Volume2,
   VolumeX
 } from 'lucide-react';
-import type { AiTraceStep, AppState } from '../types';
+import type { AiTraceStep, AppState, RewardEvent } from '../types';
 import { api } from '../lib/api';
 import { playAlertTone, speakWarmly, startVoiceRecognition, stopSpeaking } from '../lib/voice';
+import { UserAvatar } from './Avatar';
 
 type ElderTab = 'chat' | 'scan' | 'scam' | 'meds';
 
@@ -28,6 +29,9 @@ interface Props {
   state: AppState;
   onStateChange: (next: AppState) => void;
   onOpenEmergencyCard: () => void;
+  onOpenRewards?: () => void;
+  onOpenAvatarPicker?: (role: 'elder' | 'child') => void;
+  onReward?: (reward?: RewardEvent | null) => void;
   onAiTrace?: (steps: AiTraceStep[]) => void;
   compactFrame?: boolean;
   latestChildToast?: string | null;
@@ -54,6 +58,9 @@ export const ElderView: React.FC<Props> = ({
   state,
   onStateChange,
   onOpenEmergencyCard,
+  onOpenRewards,
+  onOpenAvatarPicker,
+  onReward,
   onAiTrace,
   compactFrame = false,
   latestChildToast,
@@ -82,7 +89,8 @@ export const ElderView: React.FC<Props> = ({
   const [sosConfirmedMsg, setSosConfirmedMsg] = useState('');
   const stopRecRef = useRef<(() => void) | null>(null);
 
-  const { profile, climateInsight, medications, messages, pulse, presets, dialects, activeDialect } = state;
+  const { profile, climateInsight, medications, messages, pulse, presets, dialects, activeDialect, gamification } = state;
+  const takenTodayCount = medications.filter((m) => m.taken_today).length;
 
   function speakInActiveDialect(text: string) {
     speakWarmly(text, {
@@ -254,6 +262,7 @@ export const ElderView: React.FC<Props> = ({
       });
       setScanResult(res.result);
       onStateChange(res.state);
+      onReward?.(res.reward);
       onAiTrace?.(res.result.aiTrace);
       if (res.result.conflicts.length > 0) playAlertTone('emergency');
       speakInActiveDialect(res.result.plainSummary);
@@ -296,6 +305,7 @@ export const ElderView: React.FC<Props> = ({
       const res = await api.checkScam(text);
       setScamResult(res.result);
       onStateChange(res.state);
+      onReward?.(res.reward);
       onAiTrace?.(res.result.aiTrace);
       if (res.result.shouldAlertChild) playAlertTone('emergency');
       speakInActiveDialect(res.result.gentleReply);
@@ -307,14 +317,16 @@ export const ElderView: React.FC<Props> = ({
   async function handleToggleMed(id: number) {
     const res = await api.toggleMed(id);
     onStateChange(res.state);
+    onReward?.(res.reward);
     playAlertTone('gentle');
   }
 
   async function handleManualSafeCheckin() {
     const res = await api.checkinSafety('一键报平安', '老人点击确认当前平安舒心');
     onStateChange(res.state);
+    onReward?.(res.reward);
     playAlertTone('gentle');
-    speakInActiveDialect(`收到啦${profile.elder_title}！已经帮您悄悄报过平安，孩子在外面工作也能放心啦。`);
+    speakInActiveDialect(`收到啦${profile.elder_title}！已经帮您悄悄报过平安，还获得了15分守护积分！`);
   }
 
   const quickChips = activeDialect?.quickChips || [];
@@ -324,7 +336,7 @@ export const ElderView: React.FC<Props> = ({
     <div
       className={`relative flex flex-col bg-[#F6F1E7] text-[#1D2521] ${
         compactFrame
-          ? 'h-[800px] rounded-[2.9rem] p-[10px] iphone-shell'
+          ? 'h-[820px] rounded-[2.9rem] p-[10px] iphone-shell'
           : 'min-h-[calc(100vh-56px)] mx-auto max-w-md shadow-2xl border-x border-[#E4DAC7]'
       }`}
     >
@@ -371,16 +383,30 @@ export const ElderView: React.FC<Props> = ({
             <div className="mx-auto mb-2.5 h-5 w-24 rounded-full bg-black/80 shadow-inner" />
           )}
 
+          {/* Elder Avatar + Honor Title + Weather Hero */}
           <div className="relative flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-100/90">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-200" />
-                <span className="truncate">{climateInsight.region.city} · {climateInsight.region.zoneName}</span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                <span className="text-3xl font-black tracking-tight">{climateInsight.weather.tempC}°C</span>
-                <span className="text-sm font-bold text-[#F9DDB5]">{climateInsight.weather.condition}</span>
-                <span className="text-xs text-emerald-100/80">湿度 {climateInsight.weather.humidity}%</span>
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <UserAvatar
+                value={profile.elder_avatar}
+                role="elder"
+                size="md"
+                onClick={() => onOpenAvatarPicker?.('elder')}
+                title="点击更换我的头像"
+                className="ring-2 ring-[#F5D6A7]/80"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-100/95 truncate">
+                  <MapPin className="h-3 w-3 shrink-0 text-amber-200" />
+                  <span className="truncate">{climateInsight.region.city} · {climateInsight.weather.tempC}°C {climateInsight.weather.condition} · 湿{climateInsight.weather.humidity}%</span>
+                </div>
+                <button
+                  onClick={onOpenRewards}
+                  className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/14 px-2.5 py-0.5 text-xs font-extrabold text-[#FFFDF8] backdrop-blur hover:bg-white/22"
+                >
+                  <span>{gamification.elder.badge}</span>
+                  <span>{gamification.elder.title}</span>
+                  <span className="text-[#F5D6A7]">· {gamification.elder.points}分</span>
+                </button>
               </div>
             </div>
 
@@ -394,13 +420,13 @@ export const ElderView: React.FC<Props> = ({
                 }`}
                 title="高龄视弱特大字关怀切换"
               >
-                {extraLargeText ? '标准字' : '特大字 A+'}
+                {extraLargeText ? '标准字' : '大字A+'}
               </button>
               <button
                 onClick={() => speakInActiveDialect(climateInsight.elderBroadcast)}
-                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F5D6A7] px-3.5 py-2 text-sm font-extrabold text-[#2A2116] shadow-md transition hover:bg-[#F9E2BC] active:scale-95"
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#F5D6A7] px-3 py-2 text-xs font-extrabold text-[#2A2116] shadow-md transition hover:bg-[#F9E2BC] active:scale-95"
               >
-                <Volume2 className={`h-4 w-4 shrink-0 ${speaking ? 'animate-pulse text-[#B45309]' : ''}`} />
+                <Volume2 className={`h-3.5 w-3.5 shrink-0 ${speaking ? 'animate-pulse text-[#B45309]' : ''}`} />
                 听播报
               </button>
               {speaking && (
@@ -412,7 +438,7 @@ export const ElderView: React.FC<Props> = ({
                   className="shrink-0 rounded-full bg-white/15 p-2 text-white backdrop-blur hover:bg-white/25"
                   aria-label="停止播报"
                 >
-                  <VolumeX className="h-4 w-4" />
+                  <VolumeX className="h-3.5 w-3.5" />
                 </button>
               )}
             </div>
@@ -603,36 +629,82 @@ export const ElderView: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Clean Conversation Feed */}
+              {/* Huawei Health Elder-Friendly Big-Number Glanceable Cards */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  onClick={() => setTab('meds')}
+                  className="paper-card rounded-2xl p-3 text-left transition active:scale-[0.98]"
+                >
+                  <div className="text-[11px] font-bold text-[#6E7872]">💊 今日按时吃药</div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-[#185B50]">{takenTodayCount}</span>
+                    <span className="text-xs font-bold text-[#6E7872]">/ {medications.length} 种</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E6DDD0]">
+                    <div
+                      className="h-full rounded-full bg-[#185B50] transition-all duration-500"
+                      style={{ width: `${medications.length ? Math.round((takenTodayCount / medications.length) * 100) : 100}%` }}
+                    />
+                  </div>
+                </button>
+
+                <button
+                  onClick={onOpenRewards}
+                  className="paper-card rounded-2xl p-3 text-left transition active:scale-[0.98] bg-gradient-to-br from-[#FFFDF8] to-[#FAF1E3]"
+                >
+                  <div className="text-[11px] font-bold text-[#9A531E]">{gamification.elder.badge} {gamification.elder.title}</div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-2xl font-black text-[#C96B28]">{gamification.elder.points}</span>
+                    <span className="text-xs font-bold text-[#6E7872]">守护分</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#EADBC4]">
+                    <div
+                      className="h-full rounded-full bg-[#C96B28] transition-all duration-500"
+                      style={{ width: `${gamification.elder.progressPct}%` }}
+                    />
+                  </div>
+                </button>
+              </div>
+
+              {/* Clean Conversation Feed with Real Custom Avatars on Both Sides */}
               <div className="space-y-3 pb-2">
                 {messages.slice(-6).map((m) => {
                   const isElder = m.sender === 'elder';
                   const isChild = m.sender === 'child';
                   return (
-                    <div key={m.id} className={`flex flex-col animate-fade-up ${isElder ? 'items-end' : 'items-start'}`}>
-                      <div className="mb-1 px-1.5 text-[11px] font-bold text-[#6E7872]">
-                        {isElder ? `${profile.name}（您）` : isChild ? `💛 ${profile.child_name} · 亲声暖话` : `🌿 小护 · ${activeDialect?.shortName}管家`}
-                      </div>
-                      <div
-                        className={`max-w-[92%] rounded-2xl px-4 py-3 text-[16px] font-medium leading-[1.65] shadow-sm ${
-                          isElder
-                            ? 'bg-[#185B50] text-[#FFFDF8] rounded-tr-sm'
-                            : isChild
-                            ? 'bg-[#FFF5E6] text-[#1D2521] ring-1 ring-[#E8BE8B] rounded-tl-sm'
-                            : m.risk_level === 'critical'
-                            ? 'bg-[#FEF2F1] text-[#8E221D] ring-1 ring-[#E58A85] rounded-tl-sm'
-                            : 'paper-card text-[#1D2521] rounded-tl-sm'
-                        }`}
-                      >
-                        <div>{m.display_text}</div>
-                        {!isElder && (
-                          <button
-                            onClick={() => speakInActiveDialect(m.display_text)}
-                            className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EFE8DA] px-3 py-1 text-xs font-extrabold text-[#154D44] transition hover:bg-[#E4DAC7]"
-                          >
-                            <Volume2 className="h-3.5 w-3.5" /> {activeDialect?.shortName}听一遍
-                          </button>
-                        )}
+                    <div key={m.id} className={`flex items-start gap-2 animate-fade-up ${isElder ? 'flex-row-reverse' : 'flex-row'}`}>
+                      <UserAvatar
+                        value={isElder ? profile.elder_avatar : isChild ? profile.child_avatar : undefined}
+                        role={isElder ? 'elder' : isChild ? 'child' : 'ai'}
+                        size="xs"
+                        onClick={isElder ? () => onOpenAvatarPicker?.('elder') : isChild ? () => onOpenAvatarPicker?.('child') : undefined}
+                        className="mt-5"
+                      />
+                      <div className={`flex max-w-[82%] flex-col ${isElder ? 'items-end' : 'items-start'}`}>
+                        <div className="mb-1 px-1 text-[11px] font-bold text-[#6E7872]">
+                          {isElder ? `${profile.name}（您）` : isChild ? `💛 ${profile.child_name}` : `小护 · ${activeDialect?.shortName}管家`}
+                        </div>
+                        <div
+                          className={`rounded-2xl px-3.5 py-2.5 text-[15px] font-medium leading-[1.65] shadow-sm ${
+                            isElder
+                              ? 'bg-[#185B50] text-[#FFFDF8] rounded-tr-sm'
+                              : isChild
+                              ? 'bg-[#FFF5E6] text-[#1D2521] ring-1 ring-[#E8BE8B] rounded-tl-sm'
+                              : m.risk_level === 'critical'
+                              ? 'bg-[#FEF2F1] text-[#8E221D] ring-1 ring-[#E58A85] rounded-tl-sm'
+                              : 'paper-card text-[#1D2521] rounded-tl-sm'
+                          }`}
+                        >
+                          <div>{m.display_text}</div>
+                          {!isElder && (
+                            <button
+                              onClick={() => speakInActiveDialect(m.display_text)}
+                              className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EFE8DA] px-2.5 py-1 text-xs font-extrabold text-[#154D44]"
+                            >
+                              <Volume2 className="h-3 w-3" /> {activeDialect?.shortName}听一遍
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );

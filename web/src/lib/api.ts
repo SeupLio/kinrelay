@@ -1,4 +1,4 @@
-import type { AppState, AlertItem, AiTraceStep } from '../types';
+import type { AppState, AlertItem, AiTraceStep, RewardEvent } from '../types';
 import { staticApi, subscribeStaticSync } from './staticEngine';
 
 let backendAvailable: boolean | null = null;
@@ -58,6 +58,26 @@ export const api = {
       ? request<{ state: AppState }>('/api/profile/update', { method: 'POST', body: JSON.stringify(patch) })
       : (staticApi.updateProfile(patch) as Promise<{ state: AppState }>),
 
+  updateAvatar: async (role: 'elder' | 'child', avatar: string) =>
+    (await isBackendAlive())
+      ? request<{ state: AppState }>('/api/profile/avatar', { method: 'POST', body: JSON.stringify({ role, avatar }) })
+      : (staticApi.updateAvatar(role, avatar) as Promise<{ state: AppState }>),
+
+  logChildContact: async (channel?: string) =>
+    (await isBackendAlive())
+      ? request<{ reward: RewardEvent; state: AppState }>('/api/contact/log', { method: 'POST', body: JSON.stringify({ channel }) })
+      : (staticApi.logChildContact(channel) as Promise<{ reward: RewardEvent; state: AppState }>),
+
+  simulateContactGap: async () =>
+    (await isBackendAlive())
+      ? request<{ createdAlert: AlertItem; state: AppState }>('/api/contact/simulate-gap', { method: 'POST' })
+      : (staticApi.simulateContactGap() as Promise<{ createdAlert: AlertItem; state: AppState }>),
+
+  awardWeeklyShare: async () =>
+    (await isBackendAlive())
+      ? request<{ reward: RewardEvent; state: AppState }>('/api/rewards/weekly-share', { method: 'POST' })
+      : (staticApi.awardWeeklyShare() as Promise<{ reward: RewardEvent; state: AppState }>),
+
   updateLlmSettings: async (payload: { apiKey?: string; baseUrl?: string; model?: string; visionModel?: string }) =>
     (await isBackendAlive())
       ? request<AppState['llmStatus']>('/api/settings/llm', { method: 'POST', body: JSON.stringify(payload) })
@@ -86,11 +106,11 @@ export const api = {
 
   sendChildMessage: async (text: string, polishedFromText: string | null = null) =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>('/api/child/message', {
+      ? request<{ reward?: RewardEvent; state: AppState }>('/api/child/message', {
           method: 'POST',
           body: JSON.stringify({ text, polishedFromText })
         })
-      : (staticApi.sendChildMessage(text, polishedFromText) as Promise<{ state: AppState }>),
+      : (staticApi.sendChildMessage(text, polishedFromText) as Promise<{ reward?: RewardEvent; state: AppState }>),
 
   checkScam: async (text: string) =>
     (await isBackendAlive())
@@ -106,6 +126,7 @@ export const api = {
             aiTrace: AiTraceStep[];
           };
           createdAlert: AlertItem | null;
+          reward?: RewardEvent;
           state: AppState;
         }>('/api/scam/check', { method: 'POST', body: JSON.stringify({ text }) })
       : (staticApi.checkScam(text) as Promise<{
@@ -120,6 +141,7 @@ export const api = {
             aiTrace: AiTraceStep[];
           };
           createdAlert: AlertItem | null;
+          reward?: RewardEvent;
           state: AppState;
         }>),
 
@@ -150,6 +172,7 @@ export const api = {
             aiTrace: AiTraceStep[];
           };
           createdAlert: AlertItem | null;
+          reward?: RewardEvent;
           state: AppState;
         }>('/api/meds/scan', { method: 'POST', body: JSON.stringify(payload) })
       : (staticApi.scanMedical(payload) as Promise<{
@@ -171,18 +194,19 @@ export const api = {
             aiTrace: AiTraceStep[];
           };
           createdAlert: AlertItem | null;
+          reward?: RewardEvent;
           state: AppState;
         }>),
 
   toggleMed: async (id: number) =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>(`/api/meds/${id}/toggle`, { method: 'POST' })
-      : (staticApi.toggleMed(id) as Promise<{ state: AppState }>),
+      ? request<{ reward?: RewardEvent | null; state: AppState }>(`/api/meds/${id}/toggle`, { method: 'POST' })
+      : (staticApi.toggleMed(id) as Promise<{ reward?: RewardEvent | null; state: AppState }>),
 
   refillMed: async (id: number) =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>(`/api/meds/${id}/refill`, { method: 'POST' })
-      : (staticApi.refillMed(id) as Promise<{ state: AppState }>),
+      ? request<{ reward?: RewardEvent; state: AppState }>(`/api/meds/${id}/refill`, { method: 'POST' })
+      : (staticApi.refillMed(id) as Promise<{ reward?: RewardEvent; state: AppState }>),
 
   triggerSafety: async (type: 'sos' | 'fall' | 'inactivity', detail?: string, coords?: string | null) =>
     (await isBackendAlive())
@@ -194,18 +218,18 @@ export const api = {
 
   checkinSafety: async (source?: string, detail?: string) =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>('/api/safety/checkin', { method: 'POST', body: JSON.stringify({ source, detail }) })
-      : (staticApi.checkinSafety(source, detail) as Promise<{ state: AppState }>),
+      ? request<{ reward?: RewardEvent; state: AppState }>('/api/safety/checkin', { method: 'POST', body: JSON.stringify({ source, detail }) })
+      : (staticApi.checkinSafety(source, detail) as Promise<{ reward?: RewardEvent; state: AppState }>),
 
   updateAlertStatus: async (id: number, status: 'acknowledged' | 'resolved') =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>(`/api/alerts/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) })
-      : (staticApi.updateAlertStatus(id, status) as Promise<{ state: AppState }>),
+      ? request<{ reward?: RewardEvent | null; state: AppState }>(`/api/alerts/${id}/status`, { method: 'POST', body: JSON.stringify({ status }) })
+      : (staticApi.updateAlertStatus(id, status) as Promise<{ reward?: RewardEvent | null; state: AppState }>),
 
   markSignalDone: async (id: number) =>
     (await isBackendAlive())
-      ? request<{ state: AppState }>(`/api/signals/${id}/done`, { method: 'POST' })
-      : (staticApi.markSignalDone(id) as Promise<{ state: AppState }>),
+      ? request<{ reward?: RewardEvent; state: AppState }>(`/api/signals/${id}/done`, { method: 'POST' })
+      : (staticApi.markSignalDone(id) as Promise<{ reward?: RewardEvent; state: AppState }>),
 
   resetDemo: async () =>
     (await isBackendAlive())

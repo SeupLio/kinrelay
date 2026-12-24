@@ -22,6 +22,7 @@ export const ProfileEditModal: React.FC<Props> = ({ open, onClose, state, onStat
   const [childPhone, setChildPhone] = useState(p.child_phone);
   const [communityGrid, setCommunityGrid] = useState(p.community_grid_contact);
   const [thresholdHours, setThresholdHours] = useState(String(p.silent_threshold_hours));
+  const [contactThresholdHours, setContactThresholdHours] = useState(String(p.child_contact_threshold_hours || 48));
   const [saving, setSaving] = useState(false);
 
   if (!open) return null;
@@ -40,7 +41,8 @@ export const ProfileEditModal: React.FC<Props> = ({ open, onClose, state, onStat
         child_name: childName,
         child_phone: childPhone,
         community_grid_contact: communityGrid,
-        silent_threshold_hours: Number(thresholdHours) || 18
+        silent_threshold_hours: Number(thresholdHours) || 18,
+        child_contact_threshold_hours: Number(contactThresholdHours) || 48
       });
       onStateChange(res.state);
       onClose();
@@ -83,17 +85,25 @@ export const ProfileEditModal: React.FC<Props> = ({ open, onClose, state, onStat
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="font-bold text-[#47514B]">血型（同步120保命卡）</label>
               <input value={bloodType} onChange={(e) => setBloodType(e.target.value)} className="mt-1 w-full rounded-xl bg-[#F5EFE3] px-3 py-2 text-sm font-semibold ring-1 ring-[#E2D8C5]" />
             </div>
             <div>
-              <label className="font-bold text-[#47514B]">无感脉搏失联告警阈值（小时）</label>
+              <label className="font-bold text-[#47514B]">老人失联脉搏阈值</label>
               <select value={thresholdHours} onChange={(e) => setThresholdHours(e.target.value)} className="mt-1 w-full rounded-xl bg-[#F5EFE3] px-3 py-2 text-sm font-semibold ring-1 ring-[#E2D8C5]">
-                <option value="12">12 小时（高龄独居高敏守护）</option>
-                <option value="18">18 小时（推荐标准模式）</option>
-                <option value="24">24 小时（宽松日常模式）</option>
+                <option value="12">12 小时（高敏）</option>
+                <option value="18">18 小时（标准）</option>
+                <option value="24">24 小时（宽松）</option>
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-[#47514B]">亲人久未联系预警</label>
+              <select value={contactThresholdHours} onChange={(e) => setContactThresholdHours(e.target.value)} className="mt-1 w-full rounded-xl bg-[#F5EFE3] px-3 py-2 text-sm font-semibold ring-1 ring-[#E2D8C5]">
+                <option value="24">超 24 小时提醒</option>
+                <option value="48">超 48 小时提醒</option>
+                <option value="72">超 72 小时提醒</option>
               </select>
             </div>
           </div>

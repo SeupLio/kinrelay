@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import { Check, Copy, FileHeart, Share2, X } from 'lucide-react';
-import type { AppState } from '../types';
+import type { AppState, RewardEvent } from '../types';
+import { api } from '../lib/api';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   state: AppState;
+  onStateChange?: (next: AppState) => void;
+  onReward?: (reward?: RewardEvent | null) => void;
 }
 
-export const WeeklyReportModal: React.FC<Props> = ({ open, onClose, state }) => {
+export const WeeklyReportModal: React.FC<Props> = ({ open, onClose, state, onStateChange, onReward }) => {
   const [copied, setCopied] = useState(false);
   if (!open) return null;
 
@@ -39,6 +42,9 @@ export const WeeklyReportModal: React.FC<Props> = ({ open, onClose, state }) => 
     try {
       await navigator.clipboard.writeText(shareText);
       setCopied(true);
+      const res = await api.awardWeeklyShare();
+      onStateChange?.(res.state);
+      onReward?.(res.reward);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
       // fallback

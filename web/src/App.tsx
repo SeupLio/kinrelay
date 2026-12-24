@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { MonitorSmartphone, QrCode, Shield, Smartphone, UserCheck } from 'lucide-react';
-import type { AiTraceStep, AlertItem, AppState } from './types';
+import { MonitorSmartphone, QrCode, Shield, Smartphone, Sparkles, Trophy, UserCheck } from 'lucide-react';
+import type { AiTraceStep, AlertItem, AppState, RewardEvent } from './types';
 import { api, connectRealtime } from './lib/api';
 import { notifyDesktopIfSupported, playAlertTone, speakWarmly } from './lib/voice';
 import { ElderView } from './components/ElderView';
@@ -10,6 +10,8 @@ import { EmergencyCardModal } from './components/EmergencyCardModal';
 import { QrConnectModal } from './components/QrConnectModal';
 import { WeeklyReportModal } from './components/WeeklyReportModal';
 import { ProfileEditModal } from './components/ProfileEditModal';
+import { RewardsModal } from './components/RewardsModal';
+import { AvatarPickerModal } from './components/AvatarPickerModal';
 
 type ViewMode = 'demo' | 'elder' | 'child';
 
@@ -29,8 +31,19 @@ export default function App() {
   const [qrOpen, setQrOpen] = useState(false);
   const [weeklyOpen, setWeeklyOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [rewardsOpen, setRewardsOpen] = useState(false);
+  const [avatarPickerRole, setAvatarPickerRole] = useState<'elder' | 'child' | null>(null);
+  const [rewardToast, setRewardToast] = useState<RewardEvent | null>(null);
   const [latestTrace, setLatestTrace] = useState<AiTraceStep[]>([]);
   const [latestChildToast, setLatestChildToast] = useState<string | null>(null);
+
+  function showRewardToast(reward?: RewardEvent | null) {
+    if (!reward) return;
+    setRewardToast(reward);
+    window.setTimeout(() => {
+      setRewardToast((cur) => (cur === reward ? null : cur));
+    }, 4200);
+  }
 
   async function refreshState() {
     try {
@@ -59,6 +72,9 @@ export default function App() {
         const payload = evt.payload as { aiTrace?: AiTraceStep[] } | undefined;
         if (payload?.aiTrace?.length) setLatestTrace(payload.aiTrace);
         refreshState();
+      } else if (evt.type === 'points_awarded') {
+        const rw = evt.payload as RewardEvent;
+        if (rw?.delta) showRewardToast(rw);
       } else if (evt.type === 'emergency_alert') {
         const alert = evt.payload as AlertItem;
         playAlertTone('emergency');
@@ -88,10 +104,7 @@ export default function App() {
           <h1 className="text-xl font-black text-[#1D2521]">亲声替班 · KinRelay</h1>
           <p className="text-sm text-[#535E58]">{error || '正在唤醒地域健康引擎与方言亲声服务...'}</p>
           {error && (
-            <button
-              onClick={refreshState}
-              className="rounded-xl bg-[#185B50] px-5 py-2.5 text-sm font-bold text-white"
-            >
+            <button onClick={refreshState} className="rounded-xl bg-[#185B50] px-5 py-2.5 text-sm font-bold text-white">
               重新连接
             </button>
           )}
@@ -104,6 +117,27 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
+      {/* Global Floating Reward Celebration Toast */}
+      {rewardToast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-3 rounded-2xl bg-[#162724] px-4 py-3 text-[#FFFDF8] shadow-2xl ring-2 ring-[#F5D6A7]/70 animate-fade-up">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C96B28] text-white">
+            <Trophy className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-black text-[#F5D6A7]">
+              <Sparkles className="h-3.5 w-3.5" />
+              {rewardToast.role === 'elder' ? '父母避险奖励' : '亲人关照奖励'} +{rewardToast.delta} 分！
+              {rewardToast.leveledUp && rewardToast.newTitle && (
+                <span className="rounded-full bg-[#C96B28] px-2 py-0.5 text-[10px] text-white">
+                  晋升「{rewardToast.newTitle}」
+                </span>
+              )}
+            </div>
+            <div className="mt-0.5 text-xs text-emerald-100/90">{rewardToast.reason}</div>
+          </div>
+        </div>
+      )}
+
       {!isPureMobileElder && (
         <header className="glass-bar sticky top-0 z-30">
           <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
@@ -115,7 +149,7 @@ export default function App() {
                 <div className="flex items-center gap-2">
                   <span className="text-sm sm:text-base font-black tracking-tight text-[#1D2521]">亲声替班 · KinRelay</span>
                   <span className="hidden md:inline-flex items-center rounded-full bg-[#E5F1EC] px-2.5 py-0.5 text-[10px] font-extrabold text-[#154D44]">
-                    适老护眼 · 六大方言 · 跨平台
+                    适老护眼 · 六大方言 · 商业级健康守护
                   </span>
                 </div>
               </div>
@@ -164,6 +198,9 @@ export default function App() {
             onOpenEmergencyCard={() => setEmergencyCardOpen(true)}
             onOpenWeeklyReport={() => setWeeklyOpen(true)}
             onOpenProfileEdit={() => setProfileEditOpen(true)}
+            onOpenRewards={() => setRewardsOpen(true)}
+            onOpenAvatarPicker={(r) => setAvatarPickerRole(r)}
+            onReward={showRewardToast}
             latestTrace={latestTrace}
             onAiTrace={setLatestTrace}
             latestChildToast={latestChildToast}
@@ -176,6 +213,9 @@ export default function App() {
             state={state}
             onStateChange={setState}
             onOpenEmergencyCard={() => setEmergencyCardOpen(true)}
+            onOpenRewards={() => setRewardsOpen(true)}
+            onOpenAvatarPicker={(r) => setAvatarPickerRole(r)}
+            onReward={showRewardToast}
             onAiTrace={setLatestTrace}
             latestChildToast={latestChildToast}
             onDismissChildToast={() => setLatestChildToast(null)}
@@ -190,6 +230,9 @@ export default function App() {
               onOpenEmergencyCard={() => setEmergencyCardOpen(true)}
               onOpenWeeklyReport={() => setWeeklyOpen(true)}
               onOpenProfileEdit={() => setProfileEditOpen(true)}
+              onOpenRewards={() => setRewardsOpen(true)}
+              onOpenAvatarPicker={(r) => setAvatarPickerRole(r)}
+              onReward={showRewardToast}
               onAiTrace={setLatestTrace}
             />
           </div>
@@ -198,13 +241,29 @@ export default function App() {
 
       <EmergencyCardModal open={emergencyCardOpen} onClose={() => setEmergencyCardOpen(false)} state={state} />
       <QrConnectModal open={qrOpen} onClose={() => setQrOpen(false)} state={state} onLlmUpdated={refreshState} />
-      <WeeklyReportModal open={weeklyOpen} onClose={() => setWeeklyOpen(false)} state={state} />
+      <WeeklyReportModal
+        open={weeklyOpen}
+        onClose={() => setWeeklyOpen(false)}
+        state={state}
+        onStateChange={setState}
+        onReward={showRewardToast}
+      />
       <ProfileEditModal
         open={profileEditOpen}
         onClose={() => setProfileEditOpen(false)}
         state={state}
         onStateChange={setState}
       />
+      <RewardsModal open={rewardsOpen} onClose={() => setRewardsOpen(false)} state={state} />
+      {avatarPickerRole && (
+        <AvatarPickerModal
+          open={Boolean(avatarPickerRole)}
+          role={avatarPickerRole}
+          currentValue={avatarPickerRole === 'elder' ? state.profile.elder_avatar : state.profile.child_avatar}
+          onClose={() => setAvatarPickerRole(null)}
+          onStateChange={setState}
+        />
+      )}
     </div>
   );
 }

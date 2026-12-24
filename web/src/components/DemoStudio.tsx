@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp, Cpu, Play, RotateCcw, Sparkles } from 'lucide-react';
-import type { AiTraceStep, AppState } from '../types';
+import type { AiTraceStep, AppState, RewardEvent } from '../types';
 import { api } from '../lib/api';
 import { playAlertTone, speakWarmly } from '../lib/voice';
 import { ElderView } from './ElderView';
@@ -12,6 +12,9 @@ interface Props {
   onOpenEmergencyCard: () => void;
   onOpenWeeklyReport: () => void;
   onOpenProfileEdit: () => void;
+  onOpenRewards: () => void;
+  onOpenAvatarPicker: (role: 'elder' | 'child') => void;
+  onReward: (reward?: RewardEvent | null) => void;
   latestTrace: AiTraceStep[];
   onAiTrace: (steps: AiTraceStep[]) => void;
   latestChildToast: string | null;
@@ -24,6 +27,9 @@ export const DemoStudio: React.FC<Props> = ({
   onOpenEmergencyCard,
   onOpenWeeklyReport,
   onOpenProfileEdit,
+  onOpenRewards,
+  onOpenAvatarPicker,
+  onReward,
   latestTrace,
   onAiTrace,
   latestChildToast,
@@ -39,6 +45,7 @@ export const DemoStudio: React.FC<Props> = ({
       if (key === 'duplicate_med') {
         const res = await api.scanMedical({ scanType: 'medication', presetId: 'duplicate_cold_med' });
         onStateChange(res.state);
+        onReward(res.reward);
         onAiTrace(res.result.aiTrace);
         playAlertTone('emergency');
         speakWarmly(res.result.plainSummary, {
@@ -62,6 +69,7 @@ export const DemoStudio: React.FC<Props> = ({
         const preset = state.presets.scams[1];
         const res = await api.checkScam(preset.text);
         onStateChange(res.state);
+        onReward(res.reward);
         onAiTrace(res.result.aiTrace);
         playAlertTone('emergency');
         speakWarmly(res.result.gentleReply, {
@@ -174,6 +182,9 @@ export const DemoStudio: React.FC<Props> = ({
               state={state}
               onStateChange={onStateChange}
               onOpenEmergencyCard={onOpenEmergencyCard}
+              onOpenRewards={onOpenRewards}
+              onOpenAvatarPicker={onOpenAvatarPicker}
+              onReward={onReward}
               onAiTrace={onAiTrace}
               compactFrame
               latestChildToast={latestChildToast}
@@ -189,6 +200,9 @@ export const DemoStudio: React.FC<Props> = ({
             onOpenEmergencyCard={onOpenEmergencyCard}
             onOpenWeeklyReport={onOpenWeeklyReport}
             onOpenProfileEdit={onOpenProfileEdit}
+            onOpenRewards={onOpenRewards}
+            onOpenAvatarPicker={onOpenAvatarPicker}
+            onReward={onReward}
             onAiTrace={onAiTrace}
             compact
           />

@@ -160,3 +160,35 @@ test('7. Dialect Engine understands Cantonese & Shanghainese red-flag symptoms a
   assert.ok(shanghai.newSignals.some((s) => s.signal_type === 'cognitive_forget'));
   assert.match(shanghai.elderReply, /阿爸|侬/);
 });
+
+test('8. Gamification title ladder, contact-gap overdue warning & 5-axis guardian radar compute accurately', async () => {
+  const { computeAnalytics, computeContactStatus, getRankProgress } = await import('../src/data/gamification.mjs');
+  const elderRank = getRankProgress(280, 'elder');
+  assert.equal(elderRank.title, '社区银发智多星');
+  assert.equal(elderRank.level, 3);
+
+  const childRank = getRankProgress(520, 'child');
+  assert.equal(childRank.title, '家族亲情定盘星');
+  assert.equal(childRank.level, 4);
+
+  const overdueContact = computeContactStatus({
+    last_child_contact_at: new Date(Date.now() - 75 * 3600 * 1000).toISOString(),
+    child_contact_threshold_hours: 48
+  });
+  assert.equal(overdueContact.overdue, true);
+  assert.equal(overdueContact.status, 'overdue');
+
+  const analytics = computeAnalytics({
+    profile: { elder_points: 280, child_points: 520 },
+    medications: [{ taken_today: 1, remaining_days: 15 }, { taken_today: 1, remaining_days: 20 }],
+    scamChecks: [{ id: 1 }],
+    alerts: [],
+    pulse: { status: 'healthy', logs: [{ id: 1 }, { id: 2 }] },
+    contact: overdueContact,
+    climateInsight: { riskScore: 60 },
+    pointLogs: []
+  });
+  assert.equal(analytics.radarData.length, 5);
+  assert.equal(analytics.weeklyActivity.length, 7);
+  assert.equal(analytics.rings.medPct, 100);
+});

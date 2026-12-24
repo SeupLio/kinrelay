@@ -34,6 +34,12 @@ db.exec(`
     door_access_note TEXT NOT NULL,
     voice_style TEXT NOT NULL,
     dialect_id TEXT NOT NULL DEFAULT 'dongbei',
+    elder_avatar TEXT NOT NULL DEFAULT 'preset:elder_grandpa',
+    child_avatar TEXT NOT NULL DEFAULT 'preset:child_son',
+    elder_points INTEGER NOT NULL DEFAULT 145,
+    child_points INTEGER NOT NULL DEFAULT 130,
+    last_child_contact_at TEXT NOT NULL DEFAULT '',
+    child_contact_threshold_hours INTEGER NOT NULL DEFAULT 48,
     silent_threshold_hours INTEGER NOT NULL DEFAULT 18,
     last_active_at TEXT NOT NULL,
     last_active_source TEXT NOT NULL,
@@ -126,13 +132,32 @@ db.exec(`
     detail TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS point_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    role TEXT NOT NULL,
+    delta INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
 `);
 
-// Safe column migration for existing SQLite files
-try {
-  db.exec(`ALTER TABLE elder_profile ADD COLUMN dialect_id TEXT NOT NULL DEFAULT 'dongbei'`);
-} catch {
-  // column already exists
+// Safe column migrations for existing SQLite files
+const migrations = [
+  `ALTER TABLE elder_profile ADD COLUMN dialect_id TEXT NOT NULL DEFAULT 'dongbei'`,
+  `ALTER TABLE elder_profile ADD COLUMN elder_avatar TEXT NOT NULL DEFAULT 'preset:elder_grandpa'`,
+  `ALTER TABLE elder_profile ADD COLUMN child_avatar TEXT NOT NULL DEFAULT 'preset:child_son'`,
+  `ALTER TABLE elder_profile ADD COLUMN elder_points INTEGER NOT NULL DEFAULT 145`,
+  `ALTER TABLE elder_profile ADD COLUMN child_points INTEGER NOT NULL DEFAULT 130`,
+  `ALTER TABLE elder_profile ADD COLUMN last_child_contact_at TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE elder_profile ADD COLUMN child_contact_threshold_hours INTEGER NOT NULL DEFAULT 48`
+];
+for (const sql of migrations) {
+  try {
+    db.exec(sql);
+  } catch {
+    // column already exists
+  }
 }
 
 function hoursAgoIso(hours) {
@@ -155,7 +180,9 @@ export function seedIfEmpty() {
       id, name, age, gender, region_id, city_name, address, living_status,
       blood_type, allergies_json, chronic_conditions_json,
       child_name, child_phone, elder_title, community_grid_contact, door_access_note,
-      voice_style, dialect_id, silent_threshold_hours, last_active_at, last_active_source, simulated_weather_mode
+      voice_style, dialect_id, elder_avatar, child_avatar, elder_points, child_points,
+      last_child_contact_at, child_contact_threshold_hours,
+      silent_threshold_hours, last_active_at, last_active_source, simulated_weather_mode
     ) VALUES (
       1, '林建国', 74, '男', 'harbin', '哈尔滨',
       '黑龙江省哈尔滨市南岗区松花江社区3号楼2单元401室', '独居（老伴三年前离世）',
@@ -163,11 +190,14 @@ export function seedIfEmpty() {
       '林明（儿子 · 上海工作）', '138-0013-8800', '爸',
       '松花江社区第三微网格 · 王社工 0451-8220-1199',
       '独居老人提前签署应急协防授权：若无感平安脉搏失联超24小时且经子女林明电话/视频复核无应答，同意社区微网格员协同民警依法开锁排查；备用钥匙托管于物业值班室密码盒。',
-      'warm_child', 'dongbei', 18, ?, '早晨收听地域天气健康播报', 'live'
+      'warm_child', 'dongbei', 'preset:elder_grandpa', 'preset:child_son', 145, 130,
+      ?, 48,
+      18, ?, '早晨收听地域天气健康播报', 'live'
     )
   `).run(
     JSON.stringify(['青霉素类抗生素（严重皮疹）', '磺胺类药物']),
     JSON.stringify(['高血压（2级 · 冬季晨峰明显）', '2型糖尿病', '左膝轻度骨关节炎']),
+    hoursAgoIso(19.5),
     hoursAgoIso(1.2)
   );
 
@@ -263,6 +293,13 @@ export function seedIfEmpty() {
   insertPulse.run('服药打卡', '完成晨间【络活喜 + 格华止】服药确认', hoursAgoIso(6.5));
   insertPulse.run('日常语音唠叨', '语音聊起早市买菜与天气（情绪平稳）', hoursAgoIso(3));
   insertPulse.run('听地域早报', '完整收听今日哈尔滨寒潮护心播报', hoursAgoIso(1.2));
+
+  const insertPt = db.prepare(`INSERT INTO point_logs (role, delta, reason, created_at) VALUES (?, ?, ?, ?)`);
+  insertPt.run('elder', 35, '主动拍药盒核对新买感冒药', hoursAgoIso(38));
+  insertPt.run('elder', 30, '识别并拒点陌生补贴短信链接', hoursAgoIso(22));
+  insertPt.run('elder', 15, '早晨按时服药并收听寒潮健康播报', hoursAgoIso(6.5));
+  insertPt.run('child', 25, '使用「温柔润色」发去暖心晚安问候', hoursAgoIso(19.5));
+  insertPt.run('child', 20, '主动关注爸爸冬季血压波动并预约复查', hoursAgoIso(44));
 }
 
 export function resetDemoData() {
@@ -275,6 +312,7 @@ export function resetDemoData() {
     DELETE FROM scam_checks;
     DELETE FROM lab_reports;
     DELETE FROM pulse_logs;
+    DELETE FROM point_logs;
   `);
   seedIfEmpty();
 }
@@ -285,9 +323,30 @@ export function getProfile() {
   return {
     ...row,
     dialect_id: row.dialect_id || 'mandarin',
+    elder_avatar: row.elder_avatar || 'preset:elder_grandpa',
+    child_avatar: row.child_avatar || 'preset:child_son',
+    elder_points: Number(row.elder_points ?? 145),
+    child_points: Number(row.child_points ?? 130),
+    last_child_contact_at: row.last_child_contact_at || hoursAgoIso(19.5),
+    child_contact_threshold_hours: Number(row.child_contact_threshold_hours ?? 48),
     allergies: JSON.parse(row.allergies_json || '[]'),
     chronic_conditions: JSON.parse(row.chronic_conditions_json || '[]')
   };
+}
+
+export function awardPoints(role, delta, reason) {
+  const now = new Date().toISOString();
+  const col = role === 'child' ? 'child_points' : 'elder_points';
+  db.prepare(`UPDATE elder_profile SET ${col} = ${col} + ? WHERE id = 1`).run(delta);
+  db.prepare('INSERT INTO point_logs (role, delta, reason, created_at) VALUES (?, ?, ?, ?)').run(role, delta, reason, now);
+  return { role, delta, reason, created_at: now };
+}
+
+export function recordChildContact() {
+  const now = new Date().toISOString();
+  db.prepare('UPDATE elder_profile SET last_child_contact_at = ? WHERE id = 1').run(now);
+  db.prepare("UPDATE alerts SET status = 'resolved' WHERE category = 'contact_gap' AND status = 'open'").run();
+  return now;
 }
 
 export function touchPulse(source, detail) {

@@ -23,6 +23,12 @@ export interface ElderProfile {
   door_access_note: string;
   voice_style: string;
   dialect_id: string;
+  elder_avatar: string;
+  child_avatar: string;
+  elder_points: number;
+  child_points: number;
+  last_child_contact_at: string;
+  child_contact_threshold_hours: number;
   silent_threshold_hours: number;
   last_active_at: string;
   last_active_source: string;
@@ -176,6 +182,59 @@ export interface DialectInfo {
   quickChips: Array<{ label: string; text: string; danger: boolean }>;
 }
 
+export interface RankProgress {
+  points: number;
+  level: number;
+  title: string;
+  badge: string;
+  color: string;
+  desc: string;
+  nextTitle: string;
+  nextBadge: string;
+  nextThreshold: number;
+  pointsToNext: number;
+  progressPct: number;
+  ladder: Array<{ level: number; min: number; title: string; badge: string; color: string; desc: string }>;
+}
+
+export interface PointLog {
+  id: number;
+  role: 'elder' | 'child';
+  delta: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface RewardEvent {
+  role: 'elder' | 'child';
+  delta: number;
+  reason: string;
+  leveledUp?: boolean;
+  newTitle?: string;
+}
+
+export interface ContactStatus {
+  lastContactAt: string;
+  thresholdHours: number;
+  hoursSince: number;
+  daysSince: number;
+  status: 'warm' | 'warning' | 'overdue';
+  overdue: boolean;
+  progressPct: number;
+}
+
+export interface AnalyticsData {
+  rings: {
+    safetyPct: number;
+    medPct: number;
+    kinshipPct: number;
+    overallScore: number;
+  };
+  radarData: Array<{ subject: string; score: number; fullMark: number }>;
+  weeklyActivity: Array<{ day: string; 父母活跃度: number; 亲人联络分: number }>;
+  defenseBreakdown: Array<{ name: string; value: number; color: string }>;
+}
+
 export interface AppState {
   profile: ElderProfile;
   pulse: {
@@ -186,6 +245,13 @@ export interface AppState {
     lastActiveSource: string;
     logs: Array<{ id: number; source: string; detail: string; created_at: string }>;
   };
+  contact: ContactStatus;
+  gamification: {
+    elder: RankProgress;
+    child: RankProgress;
+    logs: PointLog[];
+  };
+  analytics: AnalyticsData;
   climateInsight: ClimateInsight;
   regions: Array<{ id: string; city: string; province: string; zoneName: string }>;
   dialects: DialectInfo[];

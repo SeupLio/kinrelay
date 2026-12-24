@@ -1,11 +1,12 @@
 // @ts-nocheck
-// Zero-backend HTTPS Static Mode Engine (used automatically on GitHub Pages so the live public demo works 24/7 with zero server sleep!)
-// Reuses the exact same pure-JS domain knowledge & 5-Agent modules from server/src — zero duplicated clinical or dialect logic.
+// Zero-backend HTTPS Static Mode Engine (used automatically on GitHub Pages)
+// Shares 100% identical domain logic with server/src — including gamification, contact-gap guard, analytics & avatars.
 
 import { REGIONS, listRegions } from '../../../server/src/data/regions.mjs';
 import { DIALECTS, REGION_DEFAULT_DIALECT, listDialects } from '../../../server/src/data/dialects.mjs';
 import { SCAN_PRESETS } from '../../../server/src/data/clinicalDb.mjs';
 import { SCAM_PRESETS } from '../../../server/src/data/scamPatterns.mjs';
+import { computeAnalytics, computeContactStatus, getRankProgress } from '../../../server/src/data/gamification.mjs';
 import { getRegionWeather } from '../../../server/src/services/weatherService.mjs';
 import { getLlmStatus, updateLlmConfig } from '../../../server/src/services/llmClient.mjs';
 import {
@@ -16,7 +17,7 @@ import {
   processElderChat
 } from '../../../server/src/services/agentEngine.mjs';
 
-const STORAGE_KEY = 'kinrelay_static_state_v2';
+const STORAGE_KEY = 'kinrelay_static_state_v3';
 const CHANNEL_NAME = 'kinrelay_sync_bus';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
 
@@ -32,7 +33,7 @@ function daysAgoDate(days: number) {
 function createInitialStore() {
   const now = new Date().toISOString();
   return {
-    nextId: 100,
+    nextId: 200,
     profile: {
       id: 1,
       name: '林建国',
@@ -53,6 +54,12 @@ function createInitialStore() {
         '独居老人提前签署应急协防授权：若无感平安脉搏失联超24小时且经子女林明电话/视频复核无应答，同意社区微网格员协同民警依法开锁排查；备用钥匙托管于物业值班室密码盒。',
       voice_style: 'warm_child',
       dialect_id: 'dongbei',
+      elder_avatar: 'preset:elder_grandpa',
+      child_avatar: 'preset:child_son',
+      elder_points: 145,
+      child_points: 130,
+      last_child_contact_at: hoursAgoIso(19.5),
+      child_contact_threshold_hours: 48,
       silent_threshold_hours: 18,
       last_active_at: hoursAgoIso(1.2),
       last_active_source: '早晨收听地域天气健康播报',
@@ -123,8 +130,8 @@ function createInitialStore() {
       {
         id: 2,
         sender: 'ai',
-        original_text: '叔，外头太阳看着暖和但风可硬呢，出门一定戴上厚帽子和护膝！早市酸菜解馋咱少夹两筷子，领鸡蛋咱只领免费的，要是屋里让掏钱买床垫保健品，随时拍给我帮您掌眼哈！',
-        display_text: '叔，外头太阳看着暖和但风可硬呢，出门一定戴上厚帽子和护膝！早市酸菜解馋咱少夹两筷子，领鸡蛋咱只领免费的，要是屋里让掏钱买床垫保健品，随时拍给我帮您掌眼哈！',
+        original_text: '爸，外头太阳看着暖和但风可硬呢，出门一定戴上厚帽子和护膝！早市酸菜解馋咱少夹两筷子，领鸡蛋咱只领免费的，要是屋里让掏钱买床垫保健品，随时拍给我帮您掌眼哈！',
+        display_text: '爸，外头太阳看着暖和但风可硬呢，出门一定戴上厚帽子和护膝！早市酸菜解馋咱少夹两筷子，领鸡蛋咱只领免费的，要是屋里让掏钱买床垫保健品，随时拍给我帮您掌眼哈！',
         child_summary: null,
         polished_from_text: null,
         agent_type: 'GeoClimate+EmpathyShield',
@@ -139,6 +146,13 @@ function createInitialStore() {
       { id: 3, source: '听地域早报', detail: '完整收听今日哈尔滨寒潮护心播报', created_at: hoursAgoIso(1.2) },
       { id: 2, source: '日常语音唠叨', detail: '语音聊起早市买菜与天气（情绪平稳）', created_at: hoursAgoIso(3) },
       { id: 1, source: '服药打卡', detail: '完成晨间【络活喜 + 格华止】服药确认', created_at: hoursAgoIso(6.5) }
+    ],
+    pointLogs: [
+      { id: 5, role: 'elder', delta: 15, reason: '早晨按时服药并收听寒潮健康播报', created_at: hoursAgoIso(6.5) },
+      { id: 4, role: 'child', delta: 25, reason: '使用「温柔润色」发去暖心晚安问候', created_at: hoursAgoIso(19.5) },
+      { id: 3, role: 'elder', delta: 30, reason: '识别并拒点陌生补贴短信链接', created_at: hoursAgoIso(22) },
+      { id: 2, role: 'elder', delta: 35, reason: '主动拍药盒核对新买感冒药', created_at: hoursAgoIso(38) },
+      { id: 1, role: 'child', delta: 20, reason: '主动关注爸爸冬季血压波动并预约复查', created_at: hoursAgoIso(44) }
     ]
   };
 }
@@ -146,10 +160,11 @@ function createInitialStore() {
 function loadStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.profile?.elder_avatar && parsed?.pointLogs) return parsed;
+    }
+  } catch {}
   const init = createInitialStore();
   saveStore(init);
   return init;
@@ -158,17 +173,13 @@ function loadStore() {
 function saveStore(store) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-  } catch {
-    // ignore quota
-  }
+  } catch {}
 }
 
 function emitSync(type: string, payload?: unknown) {
   try {
     channel?.postMessage({ type, payload, ts: new Date().toISOString() });
-  } catch {
-    // ignore
-  }
+  } catch {}
 }
 
 function touchPulseStore(store, source: string, detail: string) {
@@ -177,6 +188,25 @@ function touchPulseStore(store, source: string, detail: string) {
   store.profile.last_active_source = source;
   store.pulseLogs.unshift({ id: store.nextId++, source, detail, created_at: now });
   store.pulseLogs = store.pulseLogs.slice(0, 20);
+}
+
+function awardStorePoints(store, role: 'elder' | 'child', delta: number, reason: string) {
+  const key = role === 'child' ? 'child_points' : 'elder_points';
+  const before = getRankProgress(store.profile[key], role);
+  store.profile[key] = (store.profile[key] || 0) + delta;
+  const after = getRankProgress(store.profile[key], role);
+  store.pointLogs.unshift({ id: store.nextId++, role, delta, reason, created_at: new Date().toISOString() });
+  store.pointLogs = store.pointLogs.slice(0, 25);
+  const reward = { role, delta, reason, leveledUp: after.level > before.level, newTitle: after.title };
+  emitSync('points_awarded', reward);
+  return reward;
+}
+
+function recordContactStore(store) {
+  store.profile.last_child_contact_at = new Date().toISOString();
+  store.alerts.forEach((a) => {
+    if (a.category === 'contact_gap' && a.status === 'open') a.status = 'resolved';
+  });
 }
 
 function pushAlertStore(store, alert, aiTrace = []) {
@@ -205,17 +235,38 @@ async function buildSnapshot(store) {
       ? 'attention'
       : 'healthy';
 
+  const pulse = {
+    hoursSinceActive,
+    thresholdHours: profile.silent_threshold_hours,
+    status: pulseStatus,
+    lastActiveAt: profile.last_active_at,
+    lastActiveSource: profile.last_active_source,
+    logs: store.pulseLogs
+  };
+  const contact = computeContactStatus(profile);
+  const gamification = {
+    elder: getRankProgress(profile.elder_points, 'elder'),
+    child: getRankProgress(profile.child_points, 'child'),
+    logs: store.pointLogs
+  };
+  const analytics = computeAnalytics({
+    profile,
+    medications: store.medications,
+    scamChecks: store.scamChecks,
+    alerts: store.alerts,
+    pulse,
+    contact,
+    climateInsight,
+    pointLogs: store.pointLogs
+  });
+
   const baseUrl = `${window.location.origin}${window.location.pathname}`;
   return {
     profile,
-    pulse: {
-      hoursSinceActive,
-      thresholdHours: profile.silent_threshold_hours,
-      status: pulseStatus,
-      lastActiveAt: profile.last_active_at,
-      lastActiveSource: profile.last_active_source,
-      logs: store.pulseLogs
-    },
+    pulse,
+    contact,
+    gamification,
+    analytics,
     climateInsight,
     regions: listRegions(),
     dialects: listDialects(),
@@ -226,10 +277,7 @@ async function buildSnapshot(store) {
     signals: store.signals,
     scamChecks: store.scamChecks,
     labReports: store.labReports,
-    presets: {
-      scans: Object.values(SCAN_PRESETS),
-      scams: SCAM_PRESETS
-    },
+    presets: { scans: Object.values(SCAN_PRESETS), scams: SCAM_PRESETS },
     llmStatus: getLlmStatus(),
     network: {
       port: Number(window.location.port) || 443,
@@ -250,11 +298,8 @@ export const staticApi = {
     store.profile.region_id = nextRegionId;
     store.profile.city_name = REGIONS[nextRegionId].city;
     if (simulatedWeatherMode) store.profile.simulated_weather_mode = simulatedWeatherMode;
-    if (dialectId && DIALECTS[dialectId]) {
-      store.profile.dialect_id = dialectId;
-    } else if (regionId && syncDialect && REGION_DEFAULT_DIALECT[nextRegionId]) {
-      store.profile.dialect_id = REGION_DEFAULT_DIALECT[nextRegionId];
-    }
+    if (dialectId && DIALECTS[dialectId]) store.profile.dialect_id = dialectId;
+    else if (regionId && syncDialect && REGION_DEFAULT_DIALECT[nextRegionId]) store.profile.dialect_id = REGION_DEFAULT_DIALECT[nextRegionId];
     saveStore(store);
     const snap = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'region_or_dialect_changed', aiTrace: snap.climateInsight.aiTrace });
@@ -279,6 +324,62 @@ export const staticApi = {
     return { state };
   },
 
+  updateAvatar: async (role: 'elder' | 'child', avatar: string) => {
+    const store = loadStore();
+    if (role === 'child') store.profile.child_avatar = avatar;
+    else store.profile.elder_avatar = avatar;
+    saveStore(store);
+    const state = await buildSnapshot(store);
+    emitSync('state_updated', { reason: 'avatar_updated' });
+    return { state };
+  },
+
+  logChildContact: async (channelLabel = '电话/视频问候') => {
+    const store = loadStore();
+    recordContactStore(store);
+    const reward = awardStorePoints(store, 'child', 20, `主动向父母发起【${channelLabel}】温暖陪伴`);
+    saveStore(store);
+    const state = await buildSnapshot(store);
+    emitSync('state_updated', { reason: 'child_contact_logged' });
+    return { reward, state };
+  },
+
+  simulateContactGap: async () => {
+    const store = loadStore();
+    store.profile.last_child_contact_at = hoursAgoIso(74);
+    const p = store.profile;
+    const createdAlert = pushAlertStore(
+      store,
+      {
+        category: 'contact_gap',
+        severity: 'high',
+        title: `⏳ 亲情久未联系提醒：您已超过 3 天未主动联络${p.elder_title}了`,
+        summary: `距离您上次主动给${p.name}发消息或通话已过去 74 小时（超出预设 ${p.child_contact_threshold_hours} 小时亲情陪伴阈值）。今天抽 3 分钟问一声好吧！`,
+        elder_quote: 'AI 亲情陪伴监测提醒',
+        sop_steps: [
+          '点击“记一次暖心通话”或用“温柔润色”发去一句问候（立刻获得 +20 亲情积分）',
+          '顺口聊聊父母最近关注的膝盖保暖或天气变化，让老人感受到被惦记'
+        ],
+        emotional_gap: '独居老人常怕打扰孩子而沉默，子女哪怕 2 分钟的主动问候就能极大降低情感诈骗风险。'
+      },
+      [{ agent: 'KinshipGuard', step: '亲情联络断档检测', detail: `距上次主动联系 74h ≥ 阈值 ${p.child_contact_threshold_hours}h` }]
+    );
+    saveStore(store);
+    const state = await buildSnapshot(store);
+    emitSync('emergency_alert', createdAlert);
+    emitSync('state_updated', { reason: 'contact_gap_simulated' });
+    return { createdAlert, state };
+  },
+
+  awardWeeklyShare: async () => {
+    const store = loadStore();
+    const reward = awardStorePoints(store, 'child', 15, '分享《本周亲情守护周报》动员家族协同');
+    saveStore(store);
+    const state = await buildSnapshot(store);
+    emitSync('state_updated', { reason: 'weekly_shared' });
+    return { reward, state };
+  },
+
   updateLlmSettings: async (cfg) => {
     const status = updateLlmConfig(cfg || {});
     emitSync('llm_updated', status);
@@ -290,41 +391,11 @@ export const staticApi = {
     const region = REGIONS[store.profile.region_id] || REGIONS.harbin;
     const weather = await getRegionWeather(store.profile.region_id, store.profile.simulated_weather_mode);
     touchPulseStore(store, '语音/对话互动', `老人发来消息：“${text.slice(0, 26)}”`);
-    const out = await processElderChat({
-      text,
-      profile: store.profile,
-      region,
-      weather,
-      existingMeds: store.medications
-    });
+    const out = await processElderChat({ text, profile: store.profile, region, weather, existingMeds: store.medications });
     const now = new Date().toISOString();
-    store.messages.push({
-      id: store.nextId++,
-      sender: 'elder',
-      original_text: text,
-      display_text: text,
-      child_summary: out.childSummary,
-      polished_from_text: null,
-      agent_type: out.agentType,
-      risk_level: out.riskLevel,
-      ai_trace: out.aiTrace,
-      created_at: now
-    });
-    store.messages.push({
-      id: store.nextId++,
-      sender: 'ai',
-      original_text: out.elderReply,
-      display_text: out.elderReply,
-      child_summary: null,
-      polished_from_text: null,
-      agent_type: out.agentType,
-      risk_level: out.riskLevel,
-      ai_trace: out.aiTrace,
-      created_at: new Date(Date.now() + 20).toISOString()
-    });
-    for (const sig of out.newSignals || []) {
-      store.signals.unshift({ id: store.nextId++, ...sig, occurrence_count: 1, status: 'active', created_at: now });
-    }
+    store.messages.push({ id: store.nextId++, sender: 'elder', original_text: text, display_text: text, child_summary: out.childSummary, polished_from_text: null, agent_type: out.agentType, risk_level: out.riskLevel, ai_trace: out.aiTrace, created_at: now });
+    store.messages.push({ id: store.nextId++, sender: 'ai', original_text: out.elderReply, display_text: out.elderReply, child_summary: null, polished_from_text: null, agent_type: out.agentType, risk_level: out.riskLevel, ai_trace: out.aiTrace, created_at: new Date(Date.now() + 20).toISOString() });
+    for (const sig of out.newSignals || []) store.signals.unshift({ id: store.nextId++, ...sig, occurrence_count: 1, status: 'active', created_at: now });
     let createdAlert = null;
     if (out.alertToCreate) {
       createdAlert = pushAlertStore(store, out.alertToCreate, out.aiTrace);
@@ -336,31 +407,19 @@ export const staticApi = {
     return { result: out, createdAlert, state };
   },
 
-  polishChildReply: async (text: string) => {
-    const store = loadStore();
-    return polishChildReply({ rawReply: text, profile: store.profile });
-  },
+  polishChildReply: async (text: string) => polishChildReply({ rawReply: text, profile: loadStore().profile }),
 
   sendChildMessage: async (text: string, polishedFromText: string | null = null) => {
     const store = loadStore();
     const now = new Date().toISOString();
-    store.messages.push({
-      id: store.nextId++,
-      sender: 'child',
-      original_text: polishedFromText || text,
-      display_text: text,
-      child_summary: null,
-      polished_from_text: polishedFromText,
-      agent_type: 'KinTranslator',
-      risk_level: 'safe',
-      ai_trace: [],
-      created_at: now
-    });
+    store.messages.push({ id: store.nextId++, sender: 'child', original_text: polishedFromText || text, display_text: text, child_summary: null, polished_from_text: polishedFromText, agent_type: 'KinTranslator', risk_level: 'safe', ai_trace: [], created_at: now });
+    recordContactStore(store);
+    const reward = awardStorePoints(store, 'child', polishedFromText ? 25 : 15, polishedFromText ? '使用AI温柔润色主动暖心问候父母' : '主动给父母发去日常关照消息');
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('child_message', { text, polishedFromText, created_at: now });
     emitSync('state_updated', { reason: 'child_message' });
-    return { state };
+    return { reward, state };
   },
 
   checkScam: async (text: string) => {
@@ -368,19 +427,7 @@ export const staticApi = {
     const region = REGIONS[store.profile.region_id] || REGIONS.harbin;
     touchPulseStore(store, '防坑核验', '主动发起养生/防骗信息核查');
     const out = await evaluateScamCheck({ text, profile: store.profile, region });
-    store.scamChecks.unshift({
-      id: store.nextId++,
-      input_text: text,
-      scam_type: out.scamType,
-      risk_score: out.riskScore,
-      risk_level: out.riskLevel,
-      tactics: out.tactics,
-      gentle_reply: out.gentleReply,
-      emotional_gap_insight: out.emotionalGapInsight,
-      child_alert_sent: out.shouldAlertChild ? 1 : 0,
-      ai_trace: out.aiTrace,
-      created_at: new Date().toISOString()
-    });
+    store.scamChecks.unshift({ id: store.nextId++, input_text: text, scam_type: out.scamType, risk_score: out.riskScore, risk_level: out.riskLevel, tactics: out.tactics, gentle_reply: out.gentleReply, emotional_gap_insight: out.emotionalGapInsight, child_alert_sent: out.shouldAlertChild ? 1 : 0, ai_trace: out.aiTrace, created_at: new Date().toISOString() });
     let createdAlert = null;
     if (out.shouldAlertChild) {
       createdAlert = pushAlertStore(
@@ -391,21 +438,18 @@ export const staticApi = {
           title: `防坑拦截：${out.scamType}（风险分 ${out.riskScore}）`,
           summary: 'AI已用“护自尊顺毛版”语音温和劝阻父母，请留意父母背后的情感/健康缺口并择机温暖补位。',
           elder_quote: text.slice(0, 160),
-          sop_steps: [
-            '不要指责父母“怎么老信骗子”，先夸父母“先发给AI核实太明智了”',
-            `关注情绪根因：${out.emotionalGapInsight}`,
-            '今晚5分钟电话顺口安抚并解决父母关心的健康问题'
-          ],
+          sop_steps: ['先夸父母“先发给AI核实太明智了”', `关注情绪根因：${out.emotionalGapInsight}`, '今晚5分钟电话安抚并解决父母健康困扰'],
           emotional_gap: out.emotionalGapInsight
         },
         out.aiTrace
       );
       emitSync('emergency_alert', createdAlert);
     }
+    const reward = awardStorePoints(store, 'elder', out.shouldAlertChild ? 50 : 30, out.shouldAlertChild ? '主动核验并成功规避高危骗局！' : '主动发起防坑核查，安全意识满分');
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'scam_checked', aiTrace: out.aiTrace });
-    return { result: out, createdAlert, state };
+    return { result: out, createdAlert, reward, state };
   },
 
   scanMedical: async (payload) => {
@@ -413,60 +457,49 @@ export const staticApi = {
     const region = REGIONS[store.profile.region_id] || REGIONS.harbin;
     const weather = await getRegionWeather(store.profile.region_id, store.profile.simulated_weather_mode);
     touchPulseStore(store, payload.scanType === 'lab' ? '拍化验单解读' : '拍药盒安全核查', '主动拍照核查用药或体检报告');
-    const out = await analyzeMedicalScan({
-      ...payload,
-      existingMeds: store.medications,
-      profile: store.profile,
-      region,
-      weather
-    });
+    const out = await analyzeMedicalScan({ ...payload, existingMeds: store.medications, profile: store.profile, region, weather });
     if (out.scanType === 'lab') {
       const d = new Date();
-      store.labReports.push({
-        id: store.nextId++,
-        report_date: `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-        title: out.title,
-        systolic_bp: out.metrics.systolic,
-        diastolic_bp: out.metrics.diastolic,
-        fasting_glucose: out.metrics.fastingGlucose,
-        uric_acid: out.metrics.uricAcid,
-        findings: out.findings,
-        plain_summary: out.plainSummary,
-        created_at: new Date().toISOString()
-      });
+      store.labReports.push({ id: store.nextId++, report_date: `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, title: out.title, systolic_bp: out.metrics.systolic, diastolic_bp: out.metrics.diastolic, fasting_glucose: out.metrics.fastingGlucose, uric_acid: out.metrics.uricAcid, findings: out.findings, plain_summary: out.plainSummary, created_at: new Date().toISOString() });
     }
     let createdAlert = null;
     if (out.childAlert) {
       createdAlert = pushAlertStore(store, out.childAlert, out.aiTrace);
       emitSync('emergency_alert', createdAlert);
     }
+    const reward = awardStorePoints(store, 'elder', out.conflicts?.length > 0 ? 45 : 30, out.conflicts?.length > 0 ? '吃药前主动拍照核查，成功避开高危用药冲突！' : '主动归档管理用药与体检健康');
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'medical_scan', aiTrace: out.aiTrace });
-    return { result: out, createdAlert, state };
+    return { result: out, createdAlert, reward, state };
   },
 
   toggleMed: async (id: number) => {
     const store = loadStore();
     const med = store.medications.find((m) => m.id === id);
+    let reward = null;
     if (med) {
       med.taken_today = med.taken_today ? 0 : 1;
-      if (med.taken_today) touchPulseStore(store, '服药打卡', `已按时服用【${med.brand_name}】`);
+      if (med.taken_today) {
+        touchPulseStore(store, '服药打卡', `已按时服用【${med.brand_name}】`);
+        reward = awardStorePoints(store, 'elder', 10, `按时服药打卡【${med.brand_name}】防漏服重服`);
+      }
     }
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'med_toggled' });
-    return { state };
+    return { reward, state };
   },
 
   refillMed: async (id: number) => {
     const store = loadStore();
     const med = store.medications.find((m) => m.id === id);
     if (med) med.remaining_days += 30;
+    const reward = awardStorePoints(store, 'child', 15, `及时为父母代购补货【${med?.brand_name || '慢病药'}】防断药`);
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'med_refilled' });
-    return { state };
+    return { reward, state };
   },
 
   triggerSafety: async (type: 'sos' | 'fall' | 'inactivity', detail = '', coords: string | null = null) => {
@@ -478,38 +511,14 @@ export const staticApi = {
     ];
     let alertPayload;
     if (type === 'fall') {
-      alertPayload = {
-        category: 'fall',
-        severity: 'critical',
-        title: '【高危】手机传感器检测到疑似居家跌倒且倒计时未响应！',
-        summary: `${detail || '跌倒感知触发紧急呼救'}。因老人长期服用拜阿司匹林，需高度警惕外伤出血！`,
-        elder_quote: '跌倒传感器自动呼救',
-        sop_steps: ['立即拨打父母电话/视频确认意识与外伤情况', `若无应答立即联系社区微网格（${p.community_grid_contact}）上门`, '呼叫120出示【电子保命卡】'],
-        emotional_gap: '独居跌倒最怕无助恐慌，接通后请先稳定父母情绪，切勿催促猛起身。'
-      };
+      alertPayload = { category: 'fall', severity: 'critical', title: '【高危】手机传感器检测到疑似居家跌倒且倒计时未响应！', summary: `${detail || '跌倒感知触发紧急呼救'}。因老人长期服用拜阿司匹林，需高度警惕外伤出血！`, elder_quote: '跌倒传感器自动呼救', sop_steps: ['立即拨打父母电话/视频确认意识与外伤情况', `若无应答立即联系社区微网格（${p.community_grid_contact}）上门`, '呼叫120出示【电子保命卡】'], emotional_gap: '独居跌倒最怕无助恐慌，接通后先稳定父母情绪。' };
     } else if (type === 'inactivity') {
       p.last_active_at = hoursAgoIso(p.silent_threshold_hours + 3.5);
       p.last_active_source = '昨日晚间收听播报（已超时未活跃）';
-      alertPayload = {
-        category: 'inactivity',
-        severity: 'critical',
-        title: `无感平安脉搏超时预警：已超过 ${p.silent_threshold_hours + 3} 小时无活跃痕迹！`,
-        summary: '系统已发起温柔AI语音试探未应答，已升级至子女与社区微网格协同预案。',
-        elder_quote: '无感平安脉搏超时分级唤醒',
-        sop_steps: ['第1级（已完成）：AI 温和语音唤醒未应答', '第2级（当前）：子女立刻回拨或请熟识邻居敲门', `第3级：凭应急授权联动 ${p.community_grid_contact} 依法上门排查`],
-        emotional_gap: '不装监控摄像头护尊严，同时彻底消除“独居意外无人知”的盲区。'
-      };
+      alertPayload = { category: 'inactivity', severity: 'critical', title: `无感平安脉搏超时预警：已超过 ${p.silent_threshold_hours + 3} 小时无活跃痕迹！`, summary: '系统已发起温柔AI语音试探未应答，已升级至子女与社区微网格协同预案。', elder_quote: '无感平安脉搏超时分级唤醒', sop_steps: ['第1级（已完成）：AI 温和语音唤醒未应答', '第2级（当前）：子女立刻回拨或请熟识邻居敲门', `第3级：凭应急授权联动 ${p.community_grid_contact} 依法上门排查`], emotional_gap: '不装监控摄像头护尊严，同时消除独居意外无人知盲区。' };
     } else {
       touchPulseStore(store, '紧急SOS呼救', '老人按下红色一键急救按钮');
-      alertPayload = {
-        category: 'sos',
-        severity: 'critical',
-        title: '【最高紧急】父母主动按下大字一键 SOS 急救呼救！',
-        summary: `老人位于【${p.address}】触发一键呼救${coords ? `（GPS: ${coords}）` : ''}。${detail || '请第一时间电话联系确认安全！'}`,
-        elder_quote: detail || '父母主动按下红色SOS急救键',
-        sop_steps: ['立即一键拨打父母电话或视频通话', '点击【120保命卡】向急救中心报送过敏史与在服药物', `同步呼叫社区微网格：${p.community_grid_contact}`],
-        emotional_gap: '老人主动按SOS说明情况非常紧急，请立刻放下手头工作响应！'
-      };
+      alertPayload = { category: 'sos', severity: 'critical', title: '【最高紧急】父母主动按下大字一键 SOS 急救呼救！', summary: `老人位于【${p.address}】触发一键呼救${coords ? `（GPS: ${coords}）` : ''}。${detail || '请第一时间电话联系确认安全！'}`, elder_quote: detail || '父母主动按下红色SOS急救键', sop_steps: ['立即一键拨打父母电话或视频通话', '点击【120保命卡】向急救中心报送过敏史与在服药物', `同步呼叫社区微网格：${p.community_grid_contact}`], emotional_gap: '老人主动按SOS说明情况非常紧急，请立刻放下手头工作响应！' };
     }
     const createdAlert = pushAlertStore(store, alertPayload, trace);
     saveStore(store);
@@ -522,33 +531,39 @@ export const staticApi = {
   checkinSafety: async (source = '一键报平安', detail = '老人点击确认平安') => {
     const store = loadStore();
     touchPulseStore(store, source, detail);
-    store.alerts.forEach((a) => {
-      if (a.category === 'inactivity' && a.status === 'open') a.status = 'resolved';
-    });
+    store.alerts.forEach((a) => { if (a.category === 'inactivity' && a.status === 'open') a.status = 'resolved'; });
+    const reward = awardStorePoints(store, 'elder', 15, `${source} · 科学避险报平安`);
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'pulse_renewed' });
-    return { state };
+    return { reward, state };
   },
 
   updateAlertStatus: async (id: number, status: 'acknowledged' | 'resolved') => {
     const store = loadStore();
     const found = store.alerts.find((a) => a.id === id);
     if (found) found.status = status;
+    let reward = null;
+    if (status === 'resolved') {
+      recordContactStore(store);
+      reward = awardStorePoints(store, 'child', 25, '及时响应并妥善处置父母风险告警');
+    }
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'alert_updated' });
-    return { state };
+    return { reward, state };
   },
 
   markSignalDone: async (id: number) => {
     const store = loadStore();
     const found = store.signals.find((s) => s.id === id);
     if (found) found.status = 'done';
+    recordContactStore(store);
+    const reward = awardStorePoints(store, 'child', 20, '主动跟进《亲情行动卡》电话关心父母');
     saveStore(store);
     const state = await buildSnapshot(store);
     emitSync('state_updated', { reason: 'signal_done' });
-    return { state };
+    return { reward, state };
   },
 
   resetDemo: async () => {
