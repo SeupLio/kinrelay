@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Runtime databases & secrets
+server/data/*.sqlite
+server/data/*.sqlite-*
+.env
+.env.local
+
+# Build outputs (keep web/dist excluded from main source branch; deployed via gh-pages)
+web/dist/
+desktop/dist-installers/
+
+# Large rendered video binary (hosted via GitHub Release v1.0.0 for fast global streaming)
+docs/*.mp4
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log

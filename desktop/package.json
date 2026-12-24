@@ -1,0 +1,47 @@
+{
+  "name": "kinrelay-desktop",
+  "version": "1.0.0",
+  "description": "亲声替班 KinRelay 桌面端（macOS / Windows 子女守护看板与实时系统通知）",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:mac": "electron-builder --mac",
+    "build:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "cn.kinrelay.desktop",
+    "productName": "亲声替班 KinRelay",
+    "directories": {
+      "output": "dist-installers"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "../server/src/**/*",
+      "../server/package.json",
+      "../server/node_modules/**/*",
+      "../web/dist/**/*"
+    ],
+    "mac": {
+      "category": "public.app-category.healthcare-fitness",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ]
+    }
+  }
+}

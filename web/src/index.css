@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    /* 适老护眼暖玉宣纸 × 松烟青绿 × 琥珀暖陶色系（低蓝光、防眩光、WCAG AAA 高对比） */
+    --paper-bg: #F6F1E7;
+    --paper-elevated: #FFFDF8;
+    --paper-soft: #EFE8DA;
+    --ink-primary: #1D2521;
+    --ink-secondary: #535E58;
+    --pine-deep: #154D44;
+    --pine-main: #1F6B5E;
+    --pine-soft: #E5F1EC;
+    --hearth-amber: #C96B28;
+    --hearth-soft: #F9EBDC;
+    --cinnabar-alert: #C4342D;
+    --hairline: rgba(114, 98, 74, 0.14);
+  }
+
+  html {
+    font-family: "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+    background-color: var(--paper-bg);
+    color: var(--ink-primary);
+    -webkit-tap-highlight-color: transparent;
+    font-feature-settings: "tnum" 1;
+  }
+
+  body {
+    background:
+      radial-gradient(900px 520px at 8% -4%, rgba(31, 107, 94, 0.08), transparent 60%),
+      radial-gradient(760px 460px at 94% 6%, rgba(201, 107, 40, 0.09), transparent 62%),
+      linear-gradient(180deg, #F8F4EC 0%, #F3ECE0 100%);
+    min-height: 100vh;
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 温润宣纸卡片质感：拒绝生硬粗边框，采用极细暖灰描边 + 柔光弥散阴影 */
+.paper-card {
+  background: rgba(255, 253, 248, 0.94);
+  border: 1px solid rgba(114, 98, 74, 0.14);
+  box-shadow:
+    0 1px 2px rgba(29, 37, 33, 0.03),
+    0 10px 28px -12px rgba(68, 54, 34, 0.10);
+}
+
+.glass-bar {
+  background: rgba(255, 253, 248, 0.84);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid rgba(114, 98, 74, 0.12);
+}
+
+/* iPhone 真实柔光机身 */
+.iphone-shell {
+  background: linear-gradient(160deg, #2A2E2C 0%, #171A19 52%, #242826 100%);
+  box-shadow:
+    0 28px 64px -18px rgba(24, 32, 28, 0.36),
+    0 0 0 1px rgba(255, 255, 255, 0.12) inset,
+    0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* 动效库：舒缓、低频、不刺眼、对老人视觉极度友好的呼吸与进场动效 */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes orb-breathe {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 14px 30px -8px rgba(21, 77, 68, 0.45), 0 0 0 0 rgba(31, 107, 94, 0.28);
+  }
+  50% {
+    transform: scale(1.035);
+    box-shadow: 0 18px 36px -8px rgba(21, 77, 68, 0.55), 0 0 0 16px rgba(31, 107, 94, 0);
+  }
+}
+.animate-orb-breathe {
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes orb-listen {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 12px 28px -4px rgba(196, 52, 45, 0.55), 0 0 0 0 rgba(196, 52, 45, 0.4);
+  }
+  50% {
+    transform: scale(1.07);
+    box-shadow: 0 16px 36px -4px rgba(196, 52, 45, 0.65), 0 0 0 22px rgba(196, 52, 45, 0);
+  }
+}
+.animate-orb-listen {
+  animation: orb-listen 1.25s ease-in-out infinite;
+}
+
+@keyframes sound-wave {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+.wave-bar {
+  animation: sound-wave 1.1s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0px) translateX(0px); }
+  50% { transform: translateY(-6px) translateX(4px); }
+}
+.animate-float-slow {
+  animation: float-slow 5.6s ease-in-out infinite;
+}
+
+@keyframes sos-glow {
+  0%, 100% { box-shadow: 0 6px 18px -4px rgba(196, 52, 45, 0.45), 0 0 0 0 rgba(196, 52, 45, 0.35); }
+  50% { box-shadow: 0 10px 24px -4px rgba(196, 52, 45, 0.55), 0 0 0 8px rgba(196, 52, 45, 0); }
+}
+.animate-sos-glow {
+  animation: sos-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0% { transform: scale(0.9); opacity: 0.85; }
+  70% { transform: scale(2.1); opacity: 0; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes ecg-dash {
+  0% { stroke-dashoffset: 120; }
+  100% { stroke-dashoffset: 0; }
+}
+.animate-ecg {
+  stroke-dasharray: 120;
+  animation: ecg-dash 2.8s linear infinite;
+}
+
+/* 优雅极细滚动条 */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(21, 77, 68, 0.18);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(21, 77, 68, 0.32);
+}

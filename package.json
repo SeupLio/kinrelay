@@ -1,0 +1,19 @@
+{
+  "name": "kinrelay-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "亲声替班 KinRelay — 面向异地家庭与独居银发群体的跨平台 AI 照护翻译官、地域健康哨兵与防坑安全代理",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix web install && npm --prefix desktop install",
+    "dev:server": "npm --prefix server run dev",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "build": "npm --prefix web run build",
+    "start": "node server/src/index.mjs",
+    "test": "node --test server/test/engine.test.mjs",
+    "desktop:start": "npm --prefix desktop run start",
+    "desktop:build:mac": "npm run build:web && npm --prefix desktop run build:mac",
+    "desktop:build:win": "npm run build:web && npm --prefix desktop run build:win",
+    "mobile:sync": "npm run build:web && npm --prefix web run cap:sync"
+  }
+}
